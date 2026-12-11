@@ -1,0 +1,158 @@
+{
+  $schema: 'https://docs.renovatebot.com/renovate-schema.json',
+  extends: [
+    'config:recommended',
+  ],
+  // Only manage Go modules (security fixes) and the release Dockerfile (1P base images)
+  enabledManagers: [
+    'gomod',
+    'dockerfile',
+  ],
+  dockerfile: {
+    managerFilePatterns: [
+      '/^Dockerfile$/',
+    ],
+  },
+  // Track active GMP release branches (>= 0.27); ignore archived and EOL branches (such as release-0.25.1-gmp)
+  baseBranchPatterns: [
+    '/^release-(?:0\\.(?:2[7-9]|[3-9]\\d)|[1-9]\\d*\\.\\d+)\\.\\d+-gmp$/',
+  ],
+  prHourlyLimit: 0,
+  prConcurrentLimit: 20,
+  rebaseWhen: 'behind-base-branch',
+  semanticCommits: 'enabled',
+  semanticCommitType: 'chore',
+  semanticCommitScope: 'deps',
+  ignorePaths: [
+    '**/vendor/**',
+    '**/node_modules/**',
+    'ui/**',
+  ],
+  postUpdateOptions: [
+    'gomodTidy',
+  ],
+  osvVulnerabilityAlerts: true,
+  platformAutomerge: true,
+  vulnerabilityAlerts: {
+    enabled: true,
+    groupName: null,
+    groupSlug: null,
+    vulnerabilityFixStrategy: 'lowest',
+    schedule: [
+      'at any time',
+    ],
+    minimumReleaseAge: null,
+    prHourlyLimit: 0,
+    prConcurrentLimit: 0,
+    packageRules: [
+      {
+        description: 'Automerge Go module vulnerability fixes individually using the lowest fixed version',
+        matchManagers: [
+          'gomod',
+        ],
+        enabled: true,
+        semanticCommitType: 'chore',
+        automerge: true,
+        automergeType: 'pr',
+        addLabels: [
+          'automerge',
+        ],
+      },
+      {
+        description: 'Group OpenTelemetry vulnerability fixes in lockstep to prevent schema URL and API skew',
+        matchManagers: [
+          'gomod',
+        ],
+        matchPackageNames: [
+          'go.opentelemetry.io/otel',
+          'go.opentelemetry.io/otel/**',
+        ],
+        force: {
+          groupName: 'otel-security',
+          groupSlug: 'otel-security',
+        },
+      },
+    ],
+  },
+  packageRules: [
+    {
+      description: 'Disable routine Go module updates on release branches (vulnerability fixes remain enabled via vulnerabilityAlerts)',
+      matchManagers: [
+        'gomod',
+      ],
+      enabled: false,
+    },
+    {
+      description: 'Parse date-based tags for gke-distroless images as patch updates',
+      matchManagers: [
+        'dockerfile',
+      ],
+      matchDatasources: [
+        'docker',
+      ],
+      matchPackageNames: [
+        'gke.gcr.io/gke-distroless/**',
+      ],
+      versioning: 'regex:^gke_distroless_(?<patch>\\d+)\\.(?<build>\\d+)_p(?<revision>\\d+)$',
+    },
+    {
+      description: 'Run 1P Google base image lookups at any time without release age or PR limits',
+      matchManagers: [
+        'dockerfile',
+      ],
+      matchDatasources: [
+        'docker',
+      ],
+      matchPackageNames: [
+        'google-go.pkg.dev/**',
+        'gke.gcr.io/gke-distroless/**',
+        'gcr.io/distroless/**',
+      ],
+      schedule: [
+        'at any time',
+      ],
+      minimumReleaseAge: null,
+      prHourlyLimit: 0,
+      prConcurrentLimit: 0,
+    },
+    {
+      description: 'Disable major and minor Docker image bumps on release branches',
+      matchManagers: [
+        'dockerfile',
+      ],
+      matchDatasources: [
+        'docker',
+      ],
+      matchUpdateTypes: [
+        'major',
+        'minor',
+      ],
+      enabled: false,
+    },
+    {
+      description: 'Group and automerge 1P base image patch and digest updates immediately',
+      matchManagers: [
+        'dockerfile',
+      ],
+      matchDatasources: [
+        'docker',
+      ],
+      matchPackageNames: [
+        'google-go.pkg.dev/**',
+        'gke.gcr.io/gke-distroless/**',
+        'gcr.io/distroless/**',
+      ],
+      matchUpdateTypes: [
+        'patch',
+        'digest',
+      ],
+      groupName: 'base-images',
+      groupSlug: 'base-images',
+      automerge: true,
+      automergeType: 'pr',
+      addLabels: [
+        'automerge',
+      ],
+    },
+  ],
+}
